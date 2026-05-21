@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>20呎貨櫃 3D 裝箱計算器</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2330; --line:#2b3340;
+    --txt:#e6edf3; --dim:#8b96a5; --acc:#ff7a18; --acc2:#22d3ee;
+    --ok:#3fb950; --bad:#f85149; --warn:#d29922;
+    --mono:'JetBrains Mono','SFMono-Regular',ui-monospace,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:
+      radial-gradient(900px 500px at 85% -10%, rgba(34,211,238,.06), transparent 60%),
+      radial-gradient(900px 500px at -10% 110%, rgba(255,122,24,.07), transparent 60%),
+      var(--bg);
+    color:var(--txt); font-family:var(--mono); overflow:hidden;
+    display:flex; height:100vh;
+  }
+  #side{ width:392px; min-width:392px; height:100%; background:var(--panel);
+    border-right:1px solid var(--line); display:flex; flex-direction:column; }
+  #side header{ padding:16px 18px; border-bottom:1px solid var(--line);
+    background:linear-gradient(180deg,var(--panel2),var(--panel)); }
+  #side header h1{font-size:14px; letter-spacing:.5px; font-weight:700}
+  #side header h1 b{color:var(--acc)}
+  #side header p{font-size:10.5px; color:var(--dim); margin-top:4px; line-height:1.5}
+  .scroll{overflow-y:auto; padding:14px 16px; flex:1}
+  .scroll::-webkit-scrollbar{width:8px}
+  .scroll::-webkit-scrollbar-thumb{background:var(--line); border-radius:8px}
+  .sec{margin-bottom:18px}
+  .sec>label.h{ display:flex; align-items:center; gap:8px; font-size:11px; letter-spacing:1px;
+    text-transform:uppercase; color:var(--acc2); margin-bottom:9px; font-weight:700; }
+  .sec>label.h::before{content:"";width:6px;height:6px;background:var(--acc2);border-radius:50%}
+  .grid3{display:grid; grid-template-columns:1fr 1fr 1fr; gap:7px}
+  .grid2{display:grid; grid-template-columns:1fr 1fr; gap:7px}
+  .fld{display:flex; flex-direction:column; gap:3px}
+  .fld span{font-size:9.5px; color:var(--dim); text-transform:uppercase; letter-spacing:.5px}
+  input,select{ width:100%; background:var(--bg); border:1px solid var(--line); color:var(--txt);
+    border-radius:6px; padding:7px 8px; font-family:var(--mono); font-size:12px; outline:none; }
+  input:focus,select:focus{border-color:var(--acc); box-shadow:0 0 0 2px rgba(255,122,24,.15)}
+  .chk{display:flex; align-items:center; gap:7px; font-size:11px; color:var(--txt); cursor:pointer; padding:5px 0}
+  .chk input{width:15px;height:15px;accent-color:var(--acc);cursor:pointer}
+  .row{display:flex; gap:7px; margin-top:7px}
+  button{ font-family:var(--mono); font-weight:700; border:none; border-radius:6px;
+    cursor:pointer; transition:.15s; letter-spacing:.5px; }
+  .btn-primary{background:var(--acc); color:#11151c; padding:10px; width:100%; font-size:12.5px; margin-top:4px}
+  .btn-primary:hover{filter:brightness(1.1)}
+  .btn-add{background:var(--panel2); color:var(--acc2); border:1px solid var(--acc2); padding:9px; flex:1; font-size:11.5px}
+  .btn-add:hover{background:rgba(34,211,238,.1)}
+  .btn-ghost{background:transparent; color:var(--dim); border:1px solid var(--line); padding:8px 10px; font-size:11px}
+  .btn-ghost:hover{color:var(--txt); border-color:var(--dim)}
+  #items{display:flex; flex-direction:column; gap:7px}
+  .item{ background:var(--panel2); border:1px solid var(--line); border-left-width:4px;
+    border-radius:6px; padding:8px 10px; display:flex; align-items:center; gap:10px; }
+  .item .sw{width:14px;height:14px;border-radius:3px;flex-shrink:0}
+  .item .meta{flex:1; min-width:0}
+  .item .meta b{font-size:12px; display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .item .meta small{font-size:10px; color:var(--dim)}
+  .item .tags{margin-top:2px;display:flex;gap:4px;flex-wrap:wrap}
+  .item .tag{font-size:8.5px;padding:1px 5px;border-radius:3px;letter-spacing:.3px}
+  .tag.ground{background:rgba(255,122,24,.18);color:var(--acc)}
+  .tag.notop{background:rgba(210,153,34,.18);color:var(--warn)}
+  .item .qty{font-size:11px; color:var(--acc); font-weight:700}
+  .item .del{background:none;color:var(--dim);font-size:14px;padding:2px 6px}
+  .item .del:hover{color:var(--bad)}
+  .empty{font-size:11px; color:var(--dim); text-align:center; padding:14px; border:1px dashed var(--line); border-radius:6px}
+  #result{padding:0 16px 16px}
+  .verdict{border-radius:8px; padding:12px 14px; margin-bottom:12px; border:1px solid}
+  .verdict.ok{background:rgba(63,185,80,.1); border-color:var(--ok)}
+  .verdict.bad{background:rgba(248,81,73,.1); border-color:var(--bad)}
+  .verdict h2{font-size:14px; display:flex; align-items:center; gap:8px}
+  .verdict.ok h2{color:var(--ok)} .verdict.bad h2{color:var(--bad)}
+  .verdict p{font-size:11px; color:var(--dim); margin-top:5px; line-height:1.5}
+  .stats{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:10px}
+  .stat{background:var(--panel2); border:1px solid var(--line); border-radius:6px; padding:9px 11px}
+  .stat span{font-size:9px; color:var(--dim); text-transform:uppercase; letter-spacing:.5px; display:block}
+  .stat b{font-size:16px; color:var(--txt); font-weight:700}
+  .stat b small{font-size:9px;color:var(--dim);font-weight:400}
+  .util-bar{height:5px;background:var(--bg);border-radius:4px;overflow:hidden;margin-top:6px}
+  .util-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc2),var(--acc))}
+  .warns{font-size:10.5px; line-height:1.6}
+  .warns div{padding:6px 9px;border-radius:5px;background:rgba(210,153,34,.1);border:1px solid var(--warn);color:var(--warn);margin-top:6px}
+  .cog{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:11px 12px;margin-bottom:10px}
+  .cog .ct{font-size:9.5px;color:var(--acc2);text-transform:uppercase;letter-spacing:.5px;font-weight:700;margin-bottom:10px}
+  .cog-row{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:11px}
+  .cog-row .lab{width:42px;color:var(--dim);flex-shrink:0}
+  .cog-row .val{flex:1;color:var(--txt)}
+  .cog-row .val small{color:var(--dim);font-size:9.5px}
+  .badge{font-size:9px;font-weight:700;padding:2px 7px;border-radius:4px;letter-spacing:.3px;flex-shrink:0}
+  .badge.ok{background:rgba(63,185,80,.18);color:var(--ok)}
+  .badge.warn{background:rgba(210,153,34,.18);color:var(--warn)}
+  .badge.bad{background:rgba(248,81,73,.18);color:var(--bad)}
+  .cog-split{margin-top:9px;font-size:10px;color:var(--dim)}
+  .cog-split .sb{height:7px;border-radius:4px;overflow:hidden;display:flex;margin-top:5px;background:var(--bg)}
+  .cog-split .sb i{display:block;height:100%}
+  .cog-note{font-size:9px;color:var(--dim);margin-top:9px;line-height:1.55;border-top:1px solid var(--line);padding-top:8px}
+  .placed-list{margin-top:10px; font-size:10.5px}
+  .placed-list .ph{color:var(--dim);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px;font-size:9.5px}
+  .placed-list table{width:100%;border-collapse:collapse}
+  .placed-list td{padding:3px 4px;border-bottom:1px solid var(--line);color:var(--dim)}
+  .placed-list td:first-child{color:var(--txt)}
+  #stage{flex:1; position:relative}
+  #canvas{display:block; width:100%; height:100%}
+  #hud{position:absolute; top:14px; left:14px; display:flex; gap:8px; flex-wrap:wrap}
+  #hud .chip{background:rgba(22,27,34,.85); border:1px solid var(--line); border-radius:6px; padding:6px 10px; font-size:10.5px; color:var(--dim); backdrop-filter:blur(4px)}
+  #hud .chip b{color:var(--txt)}
+  #viewbtns{position:absolute; bottom:14px; right:14px; display:flex; gap:7px}
+  #legend{position:absolute; top:14px; right:14px; background:rgba(22,27,34,.85); border:1px solid var(--line); border-radius:6px; padding:9px 11px; font-size:10.5px; backdrop-filter:blur(4px); max-width:210px}
+  #legend .lh{color:var(--acc2);text-transform:uppercase;letter-spacing:.5px;font-size:9.5px;margin-bottom:7px;font-weight:700}
+  #legend .lr{display:flex;align-items:center;gap:7px;margin-bottom:4px}
+  #legend .lr .sw{width:11px;height:11px;border-radius:2px;flex-shrink:0}
+  #legend .lr span{color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #hint{position:absolute;bottom:14px;left:14px;font-size:10px;color:var(--dim);background:rgba(22,27,34,.7);padding:5px 9px;border-radius:5px}
+</style>
+</head>
+<body>
+<div id="side">
+  <header>
+    <h1>貨櫃 <b>// 3D 裝箱計算器</b></h1>
+    <p>Maximal-Space 啟發式 · 重力支撐 · 重物置底 · 重心計算 (CTU Code) · 門框檢查。單位 cm / kg。</p>
+  </header>
+  <div class="scroll">
+
+    <div class="sec">
+      <label class="h">貨櫃 (Container)</label>
+      <div class="fld" style="margin-bottom:7px">
+        <span>預設規格</span>
+        <select id="preset">
+          <optgroup label="20 呎">
+            <option value="589,235,239,234,228,28000">標準 20ft GP（內部 589×235×239，門 234×228，載重 28t）</option>
+            <option value="589,235,259,234,250,28000">20ft High Cube（內部 589×235×259）</option>
+          </optgroup>
+          <optgroup label="40 呎">
+            <option value="1203,235,239,234,228,26500">標準 40ft GP（內部 1203×235×239，門 234×228，載重 26.5t）</option>
+            <option value="1203,235,269,234,258,26300">40ft High Cube（內部 1203×235×269，門 234×258，載重 26.3t）</option>
+          </optgroup>
+          <optgroup label="45 呎">
+            <option value="1355,235,269,234,258,27700">45ft High Cube（內部 1355×235×269，門 234×258，載重 27.7t）</option>
+          </optgroup>
+          <option value="custom">自訂…</option>
+        </select>
+      </div>
+      <div class="grid3">
+        <label class="fld"><span>長 L</span><input id="cL" type="number" value="589"></label>
+        <label class="fld"><span>寬 W</span><input id="cW" type="number" value="235"></label>
+        <label class="fld"><span>高 H</span><input id="cH" type="number" value="239"></label>
+      </div>
+      <div class="grid3" style="margin-top:7px">
+        <label class="fld"><span>門寬</span><input id="dW" type="number" value="234"></label>
+        <label class="fld"><span>門高</span><input id="dH" type="number" value="228"></label>
+        <label class="fld"><span>載重 kg</span><input id="cMax" type="number" value="28000"></label>
+      </div>
+    </div>
+
+    <div class="sec">
+      <label class="h">新增貨物 (Add Item)</label>
+      <label class="fld" style="margin-bottom:7px"><span>名稱</span><input id="iName" value="腦波倉"></label>
+      <div class="grid3">
+        <label class="fld"><span>長 L</span><input id="iL" type="number" value="150"></label>
+        <label class="fld"><span>寬 W</span><input id="iW" type="number" value="125"></label>
+        <label class="fld"><span>高 H</span><input id="iH" type="number" value="233"></label>
+      </div>
+      <div class="grid3" style="margin-top:7px">
+        <label class="fld"><span>數量</span><input id="iQ" type="number" value="2" min="1"></label>
+        <label class="fld"><span>單件重 kg</span><input id="iWt" type="number" value="0" min="0"></label>
+        <label class="fld"><span>擺放</span>
+          <select id="iRot">
+            <option value="upright">直立</option>
+            <option value="any">任意翻轉</option>
+            <option value="none">固定</option>
+          </select>
+        </label>
+      </div>
+      <label class="chk"><input type="checkbox" id="iGround"> 必須置於底層（重物 / 不可疊在他物上）</label>
+      <label class="chk"><input type="checkbox" id="iNoTop"> 上方不可放置物品（精密 / 易壓壞）</label>
+      <div class="row">
+        <button class="btn-add" id="addBtn">＋ 加入清單</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <label class="h">貨物清單 (Items)</label>
+      <div id="items"></div>
+    </div>
+
+    <div class="sec">
+      <label class="h">堆疊規則 (Rules)</label>
+      <label class="chk"><input type="checkbox" id="rCoG" checked> 重心最佳化擺放（依 CTU 重心目標安排位置）</label>
+      <label class="chk"><input type="checkbox" id="rWeight" checked> 不可將較重物品疊於較輕物品之上</label>
+      <label class="chk"><input type="checkbox" id="rSupport" checked> 需有足夠底面支撐（不允許懸空）</label>
+    </div>
+
+    <button class="btn-primary" id="calcBtn">▶ 計算並產生 3D 配置</button>
+  </div>
+  <div id="result"></div>
+</div>
+
+<div id="stage">
+  <canvas id="canvas"></canvas>
+  <div id="hud"></div>
+  <div id="legend" style="display:none"></div>
+  <div id="viewbtns">
+    <button class="btn-ghost" id="resetView">重設視角</button>
+    <button class="btn-ghost" id="toggleWire">門框顯示</button>
+  </div>
+  <div id="hint">滑鼠拖曳旋轉 · 滾輪縮放 · 右鍵平移</div>
+</div>
+
+<script>
+const COLORS=['#ff7a18','#22d3ee','#3fb950','#a371f7','#f778ba','#58a6ff','#e3b341','#d29922','#56d4dd','#ff6b6b'];
+let items=[], colorIdx=0;
+const EPS=0.001, SUPPORT_MIN=0.6, Z_TOL=1.0;
+
+function addItem(o){
+  items.push({id:Date.now()+Math.random(), color:COLORS[colorIdx++%COLORS.length], ...o});
+  renderItems();
+}
+function renderItems(){
+  const c=document.getElementById('items');
+  if(!items.length){c.innerHTML='<div class="empty">尚無貨物，請於上方新增</div>';return;}
+  c.innerHTML='';
+  items.forEach(it=>{
+    const rotTxt={upright:'直立',any:'任意翻轉',none:'固定'}[it.rot];
+    let tags='';
+    if(it.ground) tags+='<span class="tag ground">置底</span>';
+    if(it.noTop)  tags+='<span class="tag notop">頂部不可壓</span>';
+    const wt=it.weight>0?` · ${it.weight}kg`:'';
+    const d=document.createElement('div'); d.className='item'; d.style.borderLeftColor=it.color;
+    d.innerHTML=`<div class="sw" style="background:${it.color}"></div>
+      <div class="meta"><b>${it.name}</b><small>${it.L}×${it.W}×${it.H} cm · ${rotTxt}${wt}</small>
+      ${tags?`<div class="tags">${tags}</div>`:''}</div>
+      <div class="qty">×${it.qty}</div><button class="del" data-id="${it.id}">✕</button>`;
+    c.appendChild(d);
+  });
+  c.querySelectorAll('.del').forEach(b=>b.onclick=()=>{items=items.filter(x=>x.id!=b.dataset.id);renderItems();});
+}
+
+/* ---------- orientations ---------- */
+function orientations(L,W,H,rot){
+  if(rot==='none') return [[L,W,H]];
+  if(rot==='upright') return dedupe([[L,W,H],[W,L,H]]);
+  return dedupe([[L,W,H],[L,H,W],[W,L,H],[W,H,L],[H,L,W],[H,W,L]]);
+}
+function dedupe(a){const s=new Set(),o=[];for(const x of a){const k=x.join(',');if(!s.has(k)){s.add(k);o.push(x);}}return o;}
+
+/* ---------- packing ---------- */
+function effMass(r,anyW){return anyW?(r.weight||0):r.sx*r.sy*r.sz;}
+
+/* rigid-translate the whole load so its mass-centre aligns with container
+   centre in x (length) and y (width), clamped to the walls. Preserves the
+   relative layout and all stacking/support relationships. */
+function centerLoad(C,placed,anyW){
+  if(!placed.length) return;
+  let W=0,mx=0,my=0,minx=1e9,maxx=-1e9,miny=1e9,maxy=-1e9;
+  for(const p of placed){
+    const m=effMass(p,anyW); W+=m;
+    mx+=m*(p.x+p.sx/2); my+=m*(p.y+p.sy/2);
+    minx=Math.min(minx,p.x); maxx=Math.max(maxx,p.x+p.sx);
+    miny=Math.min(miny,p.y); maxy=Math.max(maxy,p.y+p.sy);
+  }
+  if(W<=0){ // no mass info: fall back to geometric centroid
+    let n=placed.length,gx=0,gy=0;
+    placed.forEach(p=>{gx+=p.x+p.sx/2;gy+=p.y+p.sy/2;});
+    W=n; mx=gx; my=gy;
+  }
+  const cx=mx/W, cy=my/W;
+  let dx=C.L/2-cx, dy=C.W/2-cy;
+  dx=Math.max(-minx, Math.min(C.L-maxx, dx));
+  dy=Math.max(-miny, Math.min(C.W-maxy, dy));
+  for(const p of placed){ p.x+=dx; p.y+=dy; }
+}
+
+function pack(C, units, rules){
+  // heaviest / ground-bound / largest first → keeps heavy mass low and packs tight
+  units=units.slice().sort((a,b)=>{
+    if(a.ground!==b.ground) return a.ground?-1:1;
+    if((b.weight||0)!==(a.weight||0)) return (b.weight||0)-(a.weight||0);
+    return (b.L*b.W*b.H)-(a.L*a.W*a.H);
+  });
+  let free=[{x:0,y:0,z:0,sx:C.L,sy:C.W,sz:C.H}];
+  const placed=[], unplaced=[];
+
+  for(const box of units){
+    const ors=orientations(box.L,box.W,box.H,box.rot);
+    free.sort((a,b)=>a.z-b.z||a.y-b.y||a.x-b.x);   // bottom-left-back: tight & neat
+    let done=false;
+    for(const sp of free){
+      for(const [ox,oy,oz] of ors){
+        if(ox<=sp.sx+EPS&&oy<=sp.sy+EPS&&oz<=sp.sz+EPS){
+          const r={x:sp.x,y:sp.y,z:sp.z,sx:ox,sy:oy,sz:oz,
+                   name:box.name,color:box.color,weight:box.weight||0,
+                   ground:box.ground,noTop:box.noTop};
+          if(box.ground && r.z>EPS) continue;
+          if(!supportOK(r,placed,rules)) continue;
+          placed.push(r); free=splitSpaces(free,r); done=true; break;
+        }
+      }
+      if(done) break;
+    }
+    if(!done) unplaced.push(box);
+  }
+
+  // centre the packed block so the combined CoG sits at the container centre
+  if(rules.cog) centerLoad(C,placed,rules.anyW);
+
+  return {placed,unplaced};
+}
+
+function supportOK(r,placed,rules){
+  if(r.z<=EPS) return true;                  // on container floor
+  if(!rules.support) {                        // support disabled: only block no-top / weight
+    for(const p of placed){
+      if(Math.abs(p.z+p.sz-r.z)>Z_TOL) continue;
+      const ov=overlapXY(r,p); if(ov<=EPS) continue;
+      if(p.noTop) return false;
+      if(rules.weight && r.weight>p.weight+EPS) return false;
+    }
+    return true;
+  }
+  const base=r.sx*r.sy; let sup=0;
+  for(const p of placed){
+    if(Math.abs(p.z+p.sz-r.z)>Z_TOL) continue;
+    const ov=overlapXY(r,p); if(ov<=EPS) continue;
+    if(p.noTop) return false;                          // can't load on a no-top box
+    if(rules.weight && r.weight>p.weight+EPS) return false; // no heavy-on-light
+    sup+=ov;
+  }
+  return sup/base >= SUPPORT_MIN;
+}
+function overlapXY(a,b){
+  const ox=Math.max(0,Math.min(a.x+a.sx,b.x+b.sx)-Math.max(a.x,b.x));
+  const oy=Math.max(0,Math.min(a.y+a.sy,b.y+b.sy)-Math.max(a.y,b.y));
+  return ox*oy;
+}
+function intersects(a,b){return a.x<b.x+b.sx-EPS&&a.x+a.sx>b.x+EPS&&a.y<b.y+b.sy-EPS&&a.y+a.sy>b.y+EPS&&a.z<b.z+b.sz-EPS&&a.z+a.sz>b.z+EPS;}
+function splitSpaces(free,R){
+  const out=[];
+  for(const fs of free){
+    if(!intersects(fs,R)){out.push(fs);continue;}
+    const ox1=Math.max(fs.x,R.x),ox2=Math.min(fs.x+fs.sx,R.x+R.sx);
+    const oy1=Math.max(fs.y,R.y),oy2=Math.min(fs.y+fs.sy,R.y+R.sy);
+    const oz1=Math.max(fs.z,R.z),oz2=Math.min(fs.z+fs.sz,R.z+R.sz);
+    if(ox1-fs.x>EPS)        out.push({x:fs.x,y:fs.y,z:fs.z,sx:ox1-fs.x,sy:fs.sy,sz:fs.sz});
+    if(fs.x+fs.sx-ox2>EPS)  out.push({x:ox2,y:fs.y,z:fs.z,sx:fs.x+fs.sx-ox2,sy:fs.sy,sz:fs.sz});
+    if(oy1-fs.y>EPS)        out.push({x:fs.x,y:fs.y,z:fs.z,sx:fs.sx,sy:oy1-fs.y,sz:fs.sz});
+    if(fs.y+fs.sy-oy2>EPS)  out.push({x:fs.x,y:oy2,z:fs.z,sx:fs.sx,sy:fs.y+fs.sy-oy2,sz:fs.sz});
+    if(oz1-fs.z>EPS)        out.push({x:fs.x,y:fs.y,z:fs.z,sx:fs.sx,sy:fs.sy,sz:oz1-fs.z});
+    if(fs.z+fs.sz-oz2>EPS)  out.push({x:fs.x,y:fs.y,z:oz2,sx:fs.sx,sy:fs.sy,sz:fs.z+fs.sz-oz2});
+  }
+  return pruneContained(out);
+}
+function contains(a,b){return a.x<=b.x+EPS&&a.y<=b.y+EPS&&a.z<=b.z+EPS&&a.x+a.sx>=b.x+b.sx-EPS&&a.y+a.sy>=b.y+b.sy-EPS&&a.z+a.sz>=b.z+b.sz-EPS;}
+function pruneContained(list){
+  const keep=[];
+  for(let i=0;i<list.length;i++){
+    if(list[i].sx<EPS||list[i].sy<EPS||list[i].sz<EPS)continue;
+    let dom=false;
+    for(let j=0;j<list.length;j++){
+      if(i===j)continue;
+      if(contains(list[j],list[i])){ if(contains(list[i],list[j])&&i<j)continue; dom=true;break;}
+    }
+    if(!dom)keep.push(list[i]);
+  }
+  return keep;
+}
+function fitsDoor(box,dW,dH){
+  const d=[box.L,box.W,box.H];
+  for(const [i,j] of [[0,1],[0,2],[1,2]]){
+    const a=d[i],b=d[j];
+    if((a<=dW+EPS&&b<=dH+EPS)||(b<=dW+EPS&&a<=dH+EPS))return true;
+  }
+  return false;
+}
+
+/* ---------- center of gravity (CTU Code Annex 7) ---------- */
+function computeCoG(C,placed){
+  let W=0,mx=0,my=0,mz=0,wInner=0,wDoor=0,wMid=0;
+  for(const p of placed){
+    const w=p.weight||0; if(w<=0) continue;
+    const cx=p.x+p.sx/2, cy=p.y+p.sy/2, cz=p.z+p.sz/2;
+    W+=w; mx+=w*cx; my+=w*cy; mz+=w*cz;
+    if(cx<C.L/2) wInner+=w; else wDoor+=w;
+    if(cx>=C.L*0.25 && cx<=C.L*0.75) wMid+=w;
+  }
+  if(W<=0) return null;
+  const cgx=mx/W, cgy=my/W, cgz=mz/W;
+  return {
+    cgx,cgy,cgz, totW:W,
+    devLongCm:cgx-C.L/2, devLongPct:(cgx-C.L/2)/C.L*100,
+    devTransCm:cgy-C.W/2, devTransPct:(cgy-C.W/2)/C.W*100,
+    heightCm:cgz, heightPct:cgz/C.H*100,
+    innerPct:wInner/W*100, doorPct:wDoor/W*100, midPct:wMid/W*100
+  };
+}
+function cogStat(absVal,good,warn){return absVal<=good?'ok':absVal<=warn?'warn':'bad';}
+
+/* ---------- calculate ---------- */
+function calculate(){
+  const C={L:+cL.value,W:+cW.value,H:+cH.value};
+  const dWv=+dW.value,dHv=+dH.value,maxW=+cMax.value;
+  if(!items.length){alert('請先加入至少一項貨物');return;}
+  const rules={weight:rWeight.checked, support:rSupport.checked,
+               cog:rCoG.checked, anyW:items.some(it=>it.weight>0)};
+
+  const units=[]; items.forEach(it=>{for(let k=0;k<it.qty;k++)units.push(it);});
+  const totalReq=units.length;
+
+  const hardFail=[];
+  items.forEach(it=>{
+    const ok=orientations(it.L,it.W,it.H,it.rot).some(([a,b,c])=>a<=C.L+EPS&&b<=C.W+EPS&&c<=C.H+EPS);
+    if(!ok)hardFail.push(it.name);
+  });
+
+  const {placed,unplaced}=pack(C,units,rules);
+
+  const cVol=C.L*C.W*C.H, pVol=placed.reduce((s,p)=>s+p.sx*p.sy*p.sz,0);
+  const util=pVol/cVol*100;
+  const totWeight=placed.reduce((s,p)=>s+(p.weight||0),0);
+  const allFit=unplaced.length===0;
+
+  const doorWarn=[]; items.forEach(it=>{if(!fitsDoor(it,dWv,dHv))doorWarn.push(it.name);});
+  const cog=computeCoG(C,placed);
+  const noWeight=placed.length>0 && placed.every(p=>!(p.weight>0));
+
+  renderResult({allFit,placed,totalReq,unplaced,util,totWeight,maxW,hardFail,doorWarn,dWv,dHv,rules,cog,noWeight,C});
+  buildScene(C,placed,cog);
+}
+
+function cogPanel(r){
+  if(!r.cog){
+    if(r.noWeight) return `<div class="cog"><div class="ct">重心 / Center of Gravity</div>
+      <div style="font-size:10.5px;color:var(--warn);line-height:1.5">尚未輸入重量，無法計算重心。請於各貨物填入「單件重 kg」後重新計算。</div></div>`;
+    return '';
+  }
+  const g=r.cog;
+  const sL=cogStat(Math.abs(g.devLongPct),5,10);
+  const sT=cogStat(Math.abs(g.devTransPct),5,10);
+  const sV=cogStat(g.heightPct,50,60);
+  const lab={ok:'合規',warn:'臨界',bad:'超出'};
+  const sgn=v=>v>=0?'+':'';
+  const longDir=g.devLongCm>=0?'偏門側':'偏內側';
+  const transDir=Math.abs(g.devTransCm)<1?'置中':(g.devTransCm>=0?'偏一側':'偏另側');
+  const heavyHalf=Math.max(g.innerPct,g.doorPct);
+  let rule6040 = heavyHalf>60 ? `<span style="color:var(--bad)">超出 60/40</span>` : `符合 60/40`;
+  return `<div class="cog">
+    <div class="ct">重心 / Center of Gravity（依重量加權）</div>
+    <div class="cog-row"><span class="lab">縱向</span>
+      <span class="val">${sgn(g.devLongCm)}${g.devLongCm.toFixed(0)}cm <small>(${sgn(g.devLongPct)}${g.devLongPct.toFixed(1)}% · ${longDir} · 限±5%/±10%)</small></span>
+      <span class="badge ${sL}">${lab[sL]}</span></div>
+    <div class="cog-row"><span class="lab">橫向</span>
+      <span class="val">${sgn(g.devTransCm)}${g.devTransCm.toFixed(0)}cm <small>(${sgn(g.devTransPct)}${g.devTransPct.toFixed(1)}% · ${transDir} · 宜靠中線)</small></span>
+      <span class="badge ${sT}">${lab[sT]}</span></div>
+    <div class="cog-row"><span class="lab">垂直</span>
+      <span class="val">離地 ${g.heightCm.toFixed(0)}cm <small>(櫃高 ${g.heightPct.toFixed(0)}% · 宜<50%)</small></span>
+      <span class="badge ${sV}">${lab[sV]}</span></div>
+    <div class="cog-split">縱向重量分布：內側 ${g.innerPct.toFixed(0)}% / 門側 ${g.doorPct.toFixed(0)}% · 中段50%區佔 ${g.midPct.toFixed(0)}% · ${rule6040}
+      <div class="sb"><i style="width:${g.innerPct}%;background:var(--acc2)"></i><i style="width:${g.doorPct}%;background:var(--acc)"></i></div></div>
+    <div class="cog-note">${r.rules&&r.rules.cog?'已啟用重心最佳化擺放。':'重心最佳化擺放關閉中（僅依緊湊度排列）。'}縱向 ±5%/±10% 依 CTU Code Annex 7 §3.1.4；橫向、垂直門檻為實務工程建議（CTU 僅要求「靠中線、低於半高」）。本計算為靜態重量加權重心，未含軸重配平與動態加速度驗算。</div>
+  </div>`;
+}
+function renderResult(r){
+  const el=document.getElementById('result'); let html='';
+  const overW=r.totWeight>r.maxW;
+  if(r.allFit && !r.hardFail.length){
+    html+=`<div class="verdict ok"><h2>✓ 可以全部放入</h2>
+      <p>${r.totalReq} 件全部成功配置${overW?'，但<b style="color:var(--bad)">總重超過載重</b>':''}。下方為一種符合限制的擺放方案。</p></div>`;
+  }else{
+    const n=r.totalReq-r.unplaced.length;
+    html+=`<div class="verdict bad"><h2>✕ 無法全部放入</h2>
+      <p>共 ${r.totalReq} 件，僅 ${n} 件可放入，${r.unplaced.length} 件放不下（受空間或堆疊限制）。3D 圖僅顯示已放入部分。</p></div>`;
+  }
+  html+=`<div class="stats">
+    <div class="stat"><span>已放入/總數</span><b>${r.totalReq-r.unplaced.length}<small>/${r.totalReq}</small></b></div>
+    <div class="stat"><span>體積利用率</span><b>${r.util.toFixed(1)}<small>%</small></b>
+      <div class="util-bar"><i style="width:${Math.min(100,r.util)}%"></i></div></div>
+    <div class="stat"><span>總重量</span><b style="${overW?'color:var(--bad)':''}">${r.totWeight}<small>/${r.maxW}kg</small></b></div>
+  </div>`;
+
+  html+=cogPanel(r);
+
+  let w='';
+  if(r.hardFail.length) w+=`<div>⚠ 尺寸超出：「${r.hardFail.join('、')}」任何方向都塞不進櫃內。</div>`;
+  if(overW)            w+=`<div>⚠ 超載：已放入總重 ${r.totWeight}kg 超過載重上限 ${r.maxW}kg，需減量或拆櫃。</div>`;
+  if(r.unplaced.length && r.rules.weight) w+=`<div>ℹ 部分放不下可能因「重物不可疊於輕物上」或「置底/頂部不可壓」限制；可在堆疊規則中調整測試。</div>`;
+  if(r.doorWarn.length) w+=`<div>⚠ 門框：「${r.doorWarn.join('、')}」即使翻轉也無法通過 ${r.dWv}×${r.dHv} 櫃門，需確認裝載方式。</div>`;
+  if(w) html+=`<div class="warns">${w}</div>`;
+
+  if(r.placed.length){
+    html+=`<div class="placed-list"><div class="ph">擺放座標（角點 x,y,z / 佔用尺寸 cm / 高度層）</div><table>`;
+    r.placed.slice(0,14).forEach((p,i)=>{
+      const layer=p.z<=EPS?'底層':`+${p.z|0}cm`;
+      html+=`<tr><td>${p.name} #${i+1}</td><td>@ ${p.x|0},${p.y|0},${p.z|0}</td><td>${p.sx|0}×${p.sy|0}×${p.sz|0}</td><td>${layer}</td></tr>`;
+    });
+    if(r.placed.length>14)html+=`<tr><td colspan="4">… 其餘 ${r.placed.length-14} 件</td></tr>`;
+    html+=`</table></div>`;
+  }
+  el.innerHTML=html;
+}
+
+/* ---------- three.js ---------- */
+let renderer,scene,camera,raf;
+let yaw=-0.7,pitch=0.45,dist=1,target=new THREE.Vector3();
+let doorMesh=null,showDoor=true;
+const cv=document.getElementById('canvas');
+
+function initThree(){
+  renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  scene=new THREE.Scene();
+  camera=new THREE.PerspectiveCamera(45,1,1,100000);
+  scene.add(new THREE.AmbientLight(0xffffff,0.65));
+  const d1=new THREE.DirectionalLight(0xffffff,0.85);d1.position.set(1,2,1.5);scene.add(d1);
+  const d2=new THREE.DirectionalLight(0x88aaff,0.35);d2.position.set(-1,-0.5,-1);scene.add(d2);
+  resize();animate();window.addEventListener('resize',resize);bindControls();
+}
+function resize(){const w=cv.clientWidth,h=cv.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+function clearScene(){for(let i=scene.children.length-1;i>=0;i--){const o=scene.children[i];if(o.isMesh||o.isLineSegments||o.isGroup||o.isLine||o.type==='GridHelper')scene.remove(o);}}
+function buildScene(C,placed,cog){
+  clearScene();
+  const g=new THREE.Group();scene.add(g);
+  const cGeo=new THREE.BoxGeometry(C.L,C.H,C.W);
+  g.add(new THREE.LineSegments(new THREE.EdgesGeometry(cGeo),new THREE.LineBasicMaterial({color:0x8b96a5})));
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(C.L,C.W),new THREE.MeshBasicMaterial({color:0x161b22,transparent:true,opacity:0.6,side:THREE.DoubleSide}));
+  floor.rotation.x=-Math.PI/2;floor.position.y=-C.H/2;g.add(floor);
+  const grid=new THREE.GridHelper(Math.max(C.L,C.W),Math.round(Math.max(C.L,C.W)/50),0x2b3340,0x21262d);
+  grid.position.y=-C.H/2+0.5;g.add(grid);
+  doorMesh=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(+dW.value,+dH.value)),new THREE.LineBasicMaterial({color:0xff7a18}));
+  doorMesh.rotation.y=Math.PI/2;doorMesh.position.set(C.L/2,-C.H/2+(+dH.value)/2,0);doorMesh.visible=showDoor;g.add(doorMesh);
+  placed.forEach(p=>{
+    const geo=new THREE.BoxGeometry(p.sx,p.sz,p.sy);
+    const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:new THREE.Color(p.color),transparent:true,opacity:0.78}));
+    m.position.set(p.x+p.sx/2-C.L/2, p.z+p.sz/2-C.H/2, p.y+p.sy/2-C.W/2);g.add(m);
+    const e=new THREE.LineSegments(new THREE.EdgesGeometry(geo),new THREE.LineBasicMaterial({color:0x0d1117}));
+    e.position.copy(m.position);g.add(e);
+  });
+  // center-of-gravity marker
+  if(cog){
+    const rad=Math.max(C.L,C.W,C.H)*0.02;
+    const px=cog.cgx-C.L/2, py=cog.cgz-C.H/2, pz=cog.cgy-C.W/2;
+    const sph=new THREE.Mesh(new THREE.SphereGeometry(rad,18,18),new THREE.MeshBasicMaterial({color:0xffffff}));
+    sph.position.set(px,py,pz);g.add(sph);
+    const halo=new THREE.Mesh(new THREE.SphereGeometry(rad*1.7,18,18),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0.18}));
+    halo.position.set(px,py,pz);g.add(halo);
+    // drop line to floor
+    const drop=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(px,py,pz),new THREE.Vector3(px,-C.H/2,pz)]);
+    g.add(new THREE.Line(drop,new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:0.5})));
+    // geometric center reference on floor
+    const ref=new THREE.Mesh(new THREE.SphereGeometry(rad*0.55,12,12),new THREE.MeshBasicMaterial({color:0x3fb950}));
+    ref.position.set(0,-C.H/2+rad,0);g.add(ref);
+    // longitudinal ±5% allowed band on floor (CTU)
+    const band=new THREE.Mesh(new THREE.PlaneGeometry(C.L*0.10,C.W),new THREE.MeshBasicMaterial({color:0x3fb950,transparent:true,opacity:0.07,side:THREE.DoubleSide}));
+    band.rotation.x=-Math.PI/2;band.position.y=-C.H/2+0.8;g.add(band);
+  }
+  dist=Math.max(C.L,C.W,C.H)*1.9;resetView();buildLegend(placed);buildHud(C,placed,cog);
+}
+function buildLegend(placed){
+  const seen={};placed.forEach(p=>seen[p.name]=p.color);
+  const el=document.getElementById('legend');const keys=Object.keys(seen);
+  if(!keys.length){el.style.display='none';return;}
+  el.style.display='block';
+  el.innerHTML='<div class="lh">圖例</div>'+keys.map(k=>`<div class="lr"><div class="sw" style="background:${seen[k]}"></div><span>${k}</span></div>`).join('');
+}
+function buildHud(C,placed,cog){
+  let cg='';
+  if(cog) cg=`<div class="chip">重心縱向偏移 <b>${cog.devLongPct>=0?'+':''}${cog.devLongPct.toFixed(1)}%</b></div>
+    <div class="chip" style="display:flex;align-items:center;gap:5px"><span style="width:9px;height:9px;border-radius:50%;background:#fff;display:inline-block"></span>重心 <span style="width:9px;height:9px;border-radius:50%;background:#3fb950;display:inline-block;margin-left:4px"></span>櫃中心</div>`;
+  document.getElementById('hud').innerHTML=`<div class="chip">櫃內 <b>${C.L}×${C.W}×${C.H}</b> cm</div><div class="chip">已放入 <b>${placed.length}</b> 件</div>${cg}`;
+}
+function updateCam(){
+  const cy=Math.cos(pitch),sy=Math.sin(pitch),cx=Math.cos(yaw),sx=Math.sin(yaw);
+  camera.position.set(target.x+dist*cy*cx,target.y+dist*sy,target.z+dist*cy*sx);camera.lookAt(target);
+}
+function resetView(){yaw=-0.7;pitch=0.45;}
+function animate(){raf=requestAnimationFrame(animate);updateCam();renderer.render(scene,camera);}
+function bindControls(){
+  let drag=false,pan=false,lx=0,ly=0;
+  cv.addEventListener('mousedown',e=>{if(e.button===2){pan=true}else{drag=true}lx=e.clientX;ly=e.clientY;e.preventDefault();});
+  window.addEventListener('mouseup',()=>{drag=false;pan=false;});
+  window.addEventListener('mousemove',e=>{const dx=e.clientX-lx,dy=e.clientY-ly;lx=e.clientX;ly=e.clientY;
+    if(drag){yaw+=dx*0.008;pitch+=dy*0.008;pitch=Math.max(-1.5,Math.min(1.5,pitch));}
+    if(pan){const s=dist*0.0015;target.x-=dx*s;target.y+=dy*s;}});
+  cv.addEventListener('wheel',e=>{dist*=(1+Math.sign(e.deltaY)*0.1);dist=Math.max(50,dist);e.preventDefault();},{passive:false});
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+}
+
+/* ---------- wire-up ---------- */
+document.getElementById('addBtn').onclick=()=>{
+  const n=iName.value.trim()||'貨物';
+  if(!(+iL.value>0&&+iW.value>0&&+iH.value>0&&+iQ.value>0)){alert('尺寸與數量需為正數');return;}
+  addItem({name:n,L:+iL.value,W:+iW.value,H:+iH.value,qty:+iQ.value,weight:+iWt.value||0,
+           rot:iRot.value,ground:iGround.checked,noTop:iNoTop.checked});
+  iName.value='';iGround.checked=false;iNoTop.checked=false;iWt.value=0;
+};
+document.getElementById('calcBtn').onclick=calculate;
+document.getElementById('resetView').onclick=resetView;
+document.getElementById('toggleWire').onclick=()=>{showDoor=!showDoor;if(doorMesh)doorMesh.visible=showDoor;};
+document.getElementById('preset').onchange=e=>{
+  if(e.target.value==='custom')return;
+  const [l,w,h,dw,dh,mx]=e.target.value.split(',');
+  cL.value=l;cW.value=w;cH.value=h;dW.value=dw;dH.value=dh;cMax.value=mx;
+};
+
+initThree();
+addItem({name:'腦波倉',L:150,W:125,H:233,qty:2,weight:400,rot:'upright',ground:false,noTop:false});
+calculate();
+</script>
+</body>
+</html>
